@@ -34,6 +34,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Version
         id: ver
@@ -54,7 +55,13 @@ jobs:
           ! grep -rn "proguard-android.txt" remoteClientLib/jni/libs/deps/FreeRDP --include=build.gradle
 
       - name: Build
-        run: ./gradlew --no-daemon --max-workers=2 :Opaque-app:assembleRelease
+        # Maven Central отвечает 429 общим раннерам (#83, запуск 2) — до 3 попыток с паузой
+        run: |
+          for a in 1 2 3; do
+            ./gradlew --no-daemon --max-workers=2 :Opaque-app:assembleRelease && exit 0
+            echo "попытка $a не удалась"; [ "$a" -lt 3 ] && sleep $(( a * 90 ))
+          done
+          exit 1
 
       - name: Sign
         env:
