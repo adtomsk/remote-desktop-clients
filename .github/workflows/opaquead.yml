@@ -1,0 +1,97 @@
+# OpaqueAD — сборка в GitHub Actions (#83). Копия в вики: templates/opaquead/opaquead.yml,
+# в форке adtomsk/remote-desktop-clients — .github/workflows/opaquead.yml (ветка ad).
+# Секреты (вводит владелец, имена как у RustDeskAD): ANDROID_SIGNING_KEY (base64 .p12),
+# ANDROID_ALIAS, ANDROID_KEY_STORE_PASSWORD, ANDROID_KEY_PASSWORD.
+# Выпуск только если пакет = ru.adtomsk.opaquead и отпечаток = EXPECTED_CERT (secret-map: opaquead-release-key).
+name: OpaqueAD
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ad]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opaquead
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_VERSION: 6.5.0
+  UPSTREAM_CODE: 116500
+  PACKAGE: ru.adtomsk.opaquead
+  EXPECTED_CERT: d2748883626d11fa210f3a1abb9374aaaa6003405ecfad029214117fea334ef5
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Version
+        id: ver
+        run: |
+          VER="${UPSTREAM_VERSION}.${GITHUB_RUN_NUMBER}"
+          CODE=$(( UPSTREAM_CODE * 1000 + GITHUB_RUN_NUMBER ))
+          sed -i -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"${CODE}\"/; s/android:versionName=\"[^\"]*\"/android:versionName=\"${VER}\"/" Opaque-app/src/main/AndroidManifest.xml
+          grep -E 'versionCode|versionName' Opaque-app/src/main/AndroidManifest.xml
+          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Prebuilt native dependencies
+        run: |
+          ./download-prebuilt-dependencies.sh
+          ./bVNC/prepare_project.sh --skip-build libs nopath
+
+      - name: Build
+        run: ./gradlew --no-daemon --max-workers=2 :Opaque-app:assembleRelease
+
+      - name: Sign
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_ALIAS: ${{ secrets.ANDROID_ALIAS }}
+          ANDROID_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEY_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VER: ${{ steps.ver.outputs.ver }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_SIGNING_KEY" || { echo "нет секрета ANDROID_SIGNING_KEY"; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          KS="$RUNNER_TEMP/k.p12"
+          trap 'rm -f "$KS"' EXIT
+          printf '%s' "$ANDROID_SIGNING_KEY" | base64 -d > "$KS"
+          mkdir -p out
+          for abi in arm64-v8a armeabi-v7a; do
+            src=$(ls Opaque-app/build/outputs/apk/release/*-"$abi"-release-unsigned.apk)
+            "$BT/zipalign" -P 16 -f 4 "$src" "$RUNNER_TEMP/a.apk"
+            "$BT/apksigner" sign --ks "$KS" --ks-type PKCS12 --ks-key-alias "$ANDROID_ALIAS" \
+              --ks-pass env:ANDROID_KEY_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+              --out "out/opaquead-${VER}-${abi}.apk" "$RUNNER_TEMP/a.apk"
+          done
+          for f in out/*.apk; do
+            pkg=$("$BT/aapt2" dump packagename "$f")
+            cert=$("$BT/apksigner" verify --print-certs "$f" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+            echo "$f package=$pkg cert=$cert"
+            [ "$pkg" = "$PACKAGE" ] || { echo "пакет $pkg, ожидался $PACKAGE — выпуск запрещён"; exit 1; }
+            [ "$cert" = "$EXPECTED_CERT" ] || { echo "отпечаток не совпал — выпуск запрещён"; exit 1; }
+          done
+          (cd out && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: opaquead-${{ steps.ver.outputs.ver }}
+          target_commitish: ${{ github.sha }}
+          name: OpaqueAD ${{ steps.ver.outputs.ver }}
+          body: |
+            OpaqueAD ${{ steps.ver.outputs.ver }} — сборка из ${{ github.sha }} (upstream RELEASE-v${{ env.UPSTREAM_VERSION }}, GPL-3.0, iiordanov/remote-desktop-clients).
+            Подпись: SHA-256 ${{ env.EXPECTED_CERT }}.
+          files: |
+            out/*.apk
+            out/SHA256SUMS
