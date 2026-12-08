@@ -48,6 +48,10 @@ jobs:
         run: |
           ./download-prebuilt-dependencies.sh
           ./bVNC/prepare_project.sh --skip-build libs nopath
+          # FreeRDP из архива upstream: AGP 9 отвергает proguard-android.txt (#83, запуск 48032980061)
+          grep -rl "proguard-android.txt" remoteClientLib/jni/libs/deps/FreeRDP --include=build.gradle \
+            | xargs -r sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/g"
+          ! grep -rn "proguard-android.txt" remoteClientLib/jni/libs/deps/FreeRDP --include=build.gradle
 
       - name: Build
         run: ./gradlew --no-daemon --max-workers=2 :Opaque-app:assembleRelease
