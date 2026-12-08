@@ -53,6 +53,13 @@ jobs:
           grep -rl "proguard-android.txt" remoteClientLib/jni/libs/deps/FreeRDP --include=build.gradle \
             | xargs -r sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/g"
           ! grep -rn "proguard-android.txt" remoteClientLib/jni/libs/deps/FreeRDP --include=build.gradle
+          # Java FreeRDP в архиве DEPVER=17 старее тега: нет PerformanceFlags.setGlyphCache (патч 19 upstream).
+          # Кэш глифов — только RDP, Opaque работает по SPICE; та же правка, что в сборке бота 02.12 (build.patch).
+          RC=remoteClientLib/src/main/java/com/undatech/opaque/RdpCommunicator.java
+          if ! grep -rq "setGlyphCache" remoteClientLib/jni/libs/deps/FreeRDP --include=PerformanceFlags.java; then
+            test "$(grep -c 'performanceFlags.setGlyphCache(' "$RC")" = 1
+            sed -i '/performanceFlags\.setGlyphCache(/d' "$RC"
+          fi
 
       - name: Build
         # Maven Central отвечает 429 общим раннерам (#83, запуск 2) — до 3 попыток с паузой
