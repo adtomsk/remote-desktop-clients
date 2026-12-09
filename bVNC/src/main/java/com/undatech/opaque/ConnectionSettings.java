@@ -913,7 +913,7 @@ public class ConnectionSettings extends AbstractConnectionBean implements Serial
         usbEnabled = sp.getBoolean("usbEnabled", true);
         ovirtCaData = sp.getString("ovirtCaData", "").trim();
         layoutMap = sp.getString("layoutMap", RemoteClientLibConstants.DEFAULT_LAYOUT_MAP).trim();
-        scaleMode = sp.getString("scaleMode", ImageView.ScaleType.MATRIX.toString()).trim();
+        scaleMode = sp.getString("scaleMode", ImageView.ScaleType.FIT_CENTER.toString()).trim(); // OpaqueAD: «Подогнать» по умолчанию
         rdpWidth = sp.getInt("rdpWidth", 0);
         rdpHeight = sp.getInt("rdpHeight", 0);
         rdpResType = sp.getInt("rdpResType", RemoteClientLibConstants.RDP_GEOM_SELECT_CUSTOM);
