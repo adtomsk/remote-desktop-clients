@@ -97,6 +97,23 @@ open class RemoteOpaqueConnection(
 
     protected fun standardCertificateAuthorities(): File {
         val standardCas = File(context.filesDir, "ssl/certs/ca-certificates.crt")
+        if (standardCas.length() == 0L) { // OpaqueAD: нет ассета GStreamer — берём системные CA
+            val pem = StringBuilder()
+            try {
+                val block = Regex("-----BEGIN CERTIFICATE-----[\\s\\S]+?-----END CERTIFICATE-----")
+                File("/system/etc/security/cacerts").listFiles()?.sortedBy { it.name }?.forEach { f ->
+                    block.findAll(f.readText()).forEach { pem.append(it.value).append('\n') }
+                }
+            } catch (e: Exception) {
+                Log.e(tag, "OpaqueAD: system CAs not read", e)
+            }
+            try {
+                standardCas.parentFile?.mkdirs()
+                standardCas.writeText(pem.toString())
+            } catch (e: Exception) {
+                Log.e(tag, "OpaqueAD: CA file not written", e)
+            }
+        }
         Log.i(tag, "Using the standard Certificate Authorities: ${standardCas.length()}")
         return standardCas
     }
