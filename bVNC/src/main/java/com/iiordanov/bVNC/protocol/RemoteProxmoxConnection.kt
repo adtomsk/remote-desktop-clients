@@ -153,6 +153,32 @@ class RemoteProxmoxConnection(
                         api.login(user, realm, connection.password, connection.otpCode)
                     }
 
+                    // OpaqueAD: «node» / «node:<имя>» в поле имени ВМ — консоль самого узла PVE (spiceshell)
+                    val adNodeReq = connection.vmname.trim()
+                    if (adNodeReq.equals("node", true) || adNodeReq.startsWith("node:", true)) {
+                        var adNode = adNodeReq.substringAfter(':', "").trim()
+                        if (adNode.isEmpty()) {
+                            val adNodes = api.resources.values.mapNotNull { it?.node }.toSet()
+                            adNode = if (adNodes.size == 1) adNodes.first() else ""
+                        }
+                        if (adNode.isEmpty()) {
+                            Log.e(tag, "OpaqueAD: node name unknown, use node:<name>")
+                            disconnectAndShowMessage(R.string.error_no_such_vm_found_for_user, R.string.error_dialog_title)
+                            return
+                        }
+                        val adVv = context.filesDir.toString() + "/tempfile.vv"
+                        FileUtils.deleteFile(adVv)
+                        val adSpice = api.spiceNode(adNode)
+                        if (adSpice == null) {
+                            handler.sendEmptyMessage(RemoteClientLibConstants.PVE_NULL_DATA)
+                            return
+                        }
+                        adSpice.outputToFile(adVv, api.host)
+                        Log.i(tag, "OpaqueAD: node shell $adNode")
+                        startFromVvFile(adVv)
+                        return
+                    }
+
                     // Get map of user parsable names to resources
                     val nameToResources = api.resources
                     if (nameToResources.isEmpty()) {
