@@ -904,7 +904,7 @@ public class ConnectionSettings extends AbstractConnectionBean implements Serial
     public void loadAdvancedSettings(Context context, String file) {
         SharedPreferences sp = context.getSharedPreferences(file, Context.MODE_PRIVATE);
         extraKeysToggleType = sp.getInt("extraKeysToggleType", Constants.EXTRA_KEYS_ON);
-        inputMethod = sp.getString("inputMethod", "DirectSwipePan").trim();
+        inputMethod = sp.getString("inputMethod", android.content.res.Resources.getSystem().getConfiguration().smallestScreenWidthDp >= 600 ? "TOUCH_ZOOM_MODE" : "TOUCHPAD_MODE").trim(); // OpaqueAD: планшет — прямое касание, телефон — тачпад
         audioPlaybackEnabled = sp.getBoolean("audioEnabled", false);
         rotationEnabled = sp.getBoolean("rotationEnabled", true);
         requestingNewDisplayResolution = sp.getBoolean("requestingNewDisplayResolution", true);
