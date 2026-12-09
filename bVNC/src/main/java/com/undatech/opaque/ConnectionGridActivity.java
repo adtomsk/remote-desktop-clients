@@ -388,6 +388,7 @@ public class ConnectionGridActivity extends AppCompatActivity implements GetText
     public void onResume() {
         super.onResume();
         Log.i(TAG, "onResume of version " + Utils.getVersionAndCode(this));
+        com.iiordanov.bVNC.ad.AdPresets.ensure(this); // OpaqueAD: pve9/pve10
         showMasterPasswordDialogOrConnections(true);
         isStarting = false;
     }

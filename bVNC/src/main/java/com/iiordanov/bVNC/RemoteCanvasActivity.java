@@ -150,6 +150,7 @@ public class RemoteCanvasActivity extends AppCompatActivity implements
     KeyboardIconShower keyboardIconShower = new KeyboardIconShower();
     private Vibrator myVibrator;
     private FrameLayout canvasLayout;
+    public com.iiordanov.bVNC.ad.AdRemotePanel adPanel; // OpaqueAD: пульт
     private RemoteCanvas canvas;
     private RemoteConnection remoteConnection;
     private MenuItem[] inputModeMenuItems;
@@ -286,6 +287,7 @@ public class RemoteCanvasActivity extends AppCompatActivity implements
 
         canvasLayout = findViewById(R.id.canvasLayout);
         canvas = findViewById(R.id.canvas);
+        adPanel = com.iiordanov.bVNC.ad.AdRemotePanel.attach(this, canvasLayout); // OpaqueAD: пульт
         keyboardIconForAndroidTv = findViewById(R.id.keyboardIconForAndroidTv);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1278,6 +1280,7 @@ public class RemoteCanvasActivity extends AppCompatActivity implements
     // Send touch events or mouse events like button clicks to be handled.
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (adPanel != null && adPanel.interceptTouch(event)) return true; // OpaqueAD: пульт
         boolean consumed = false;
         if (inputListener != null) {
             consumed = inputListener.onTouchEvent(event);

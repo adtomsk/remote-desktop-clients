@@ -57,6 +57,7 @@ public class SpiceCommunicator extends RfbConnectable {
     final static int LWIN = 347;
     final static int RWIN = 348;
     private final static String TAG = "SpiceCommunicator";
+    public static volatile float adUserScale = 1f; // OpaqueAD: A−/A+ пульта
     public static final int INITIAL_REQUEST_RESOLUTION_DELAY = 2000;
     public static final int CLIPBOARD_DELAY = 0;
     private static SpiceCommunicator myself = null;
@@ -504,7 +505,7 @@ public class SpiceCommunicator extends RfbConnectable {
             return;
         }
         // OpaqueAD: режим телефона — меньше экрана в тех же пропорциях, «Подогнать» растягивает
-        float adScale = Math.max(1f, android.content.res.Resources.getSystem().getDisplayMetrics().density / 1.5f);
+        float adScale = Math.max(0.5f, android.content.res.Resources.getSystem().getDisplayMetrics().density / 1.5f * adUserScale);
         width = Math.max(320, Math.round(width / adScale)) & ~7;
         height = Math.max(240, Math.round(height / adScale)) & ~7;
         if (isInNormalProtocol) {

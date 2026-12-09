@@ -3,12 +3,13 @@
 # Секреты (вводит владелец, имена как у RustDeskAD): ANDROID_SIGNING_KEY (base64 .p12),
 # ANDROID_ALIAS, ANDROID_KEY_STORE_PASSWORD, ANDROID_KEY_PASSWORD.
 # Выпуск только если пакет = ru.adtomsk.opaquead и отпечаток = EXPECTED_CERT (secret-map: opaquead-release-key).
+# Ветка ad-ux (#113) — проверочная: собирается и подписывается, APK только артефактом запуска, без выпуска.
 name: OpaqueAD
 
 on:
   workflow_dispatch:
   push:
-    branches: [ad]
+    branches: [ad, ad-ux]
 
 permissions:
   contents: write
@@ -101,7 +102,18 @@ jobs:
           done
           (cd out && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS)
 
+      - name: Artifact (без выпуска)
+        if: github.ref != 'refs/heads/ad'
+        uses: actions/upload-artifact@v4
+        with:
+          name: opaquead-${{ steps.ver.outputs.ver }}-test
+          path: |
+            out/*.apk
+            out/SHA256SUMS
+          retention-days: 14
+
       - name: Release
+        if: github.ref == 'refs/heads/ad'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: opaquead-${{ steps.ver.outputs.ver }}
