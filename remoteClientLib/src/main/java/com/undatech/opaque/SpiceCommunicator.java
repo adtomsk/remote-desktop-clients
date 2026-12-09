@@ -503,6 +503,10 @@ public class SpiceCommunicator extends RfbConnectable {
             Log.d(TAG, "Requesting remote resolution is disabled");
             return;
         }
+        // OpaqueAD: режим телефона — меньше экрана в тех же пропорциях, «Подогнать» растягивает
+        float adScale = Math.max(1f, android.content.res.Resources.getSystem().getDisplayMetrics().density / 1.5f);
+        width = Math.max(320, Math.round(width / adScale)) & ~7;
+        height = Math.max(240, Math.round(height / adScale)) & ~7;
         if (isInNormalProtocol) {
             int currentWidth = this.width;
             int currentHeight = this.height;
